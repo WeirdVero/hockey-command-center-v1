@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Game Focus | Hockey</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05070b;
+      --surface: #0e131b;
+      --surface-raised: #151d28;
+      --border: rgba(255, 255, 255, .09);
+      --text: #f7f9fc;
+      --muted: #9aa6b8;
+      --dim: #697587;
+      --live: #ff453a;
+      --unit: min(1vw, 1.78vh);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { width: 100%; height: 100%; margin: 0; }
+
+    body {
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% -30%, rgba(52, 74, 103, .32), transparent 60%),
+        var(--bg);
+    }
+
+    .screen {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+      gap: calc(var(--unit) * .8);
+      padding: calc(var(--unit) * 1.4) calc(var(--unit) * 1.7);
+    }
+
+    .version-footer {
+      position: fixed;
+      right: calc(var(--unit) * 1.7);
+      bottom: calc(var(--unit) * .1);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: calc(var(--unit) * .08);
+      font-size: calc(var(--unit) * .48);
+      line-height: 1.1;
+      letter-spacing: .035em;
+      text-align: right;
+      pointer-events: none;
+    }
+
+    .version-name { color: var(--muted); font-weight: 700; }
+    .version-detail { color: var(--dim); font-weight: 600; }
+
+    .topbar, .scoreboard, .score-team, .team-heading, .player-heading {
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar {
+      min-height: calc(var(--unit) * 2.8);
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      color: var(--muted);
+      font-size: calc(var(--unit) * 1.05);
+      font-weight: 900;
+      letter-spacing: .2em;
+      white-space: nowrap;
+    }
+
+    .brand strong { color: var(--text); }
+
+    .connection {
+      color: var(--dim);
+      font-size: calc(var(--unit) * .78);
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-align: right;
+      text-transform: uppercase;
+    }
+
+    .game-picker {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: calc(var(--unit) * .28);
+    }
+
+    .picker-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--dim);
+      font-size: calc(var(--unit) * .65);
+      font-weight: 900;
+      letter-spacing: .16em;
+    }
+
+    .game-ribbon {
+      min-width: 0;
+      display: flex;
+      gap: calc(var(--unit) * .45);
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: calc(var(--unit) * .12) calc(var(--unit) * .1) calc(var(--unit) * .45);
+      overscroll-behavior-x: contain;
+      scrollbar-color: #465366 var(--surface);
+      scrollbar-width: thin;
+      touch-action: pan-x;
+    }
+
+    .game-ribbon::-webkit-scrollbar { height: 5px; }
+    .game-ribbon::-webkit-scrollbar-track { border-radius: 999px; background: var(--surface); }
+    .game-ribbon::-webkit-scrollbar-thumb { border: 1px solid #202936; border-radius: 999px; background: #465366; }
+    .game-ribbon::-webkit-scrollbar-thumb:hover { background: #637286; }
+
+    .game-tile {
+      --tile-accent: #38506b;
+      position: relative;
+      min-width: 0;
+      flex: 0 0 clamp(155px, 11vw, 220px);
+      min-height: calc(var(--unit) * 5.5);
+      display: grid;
+      grid-template-rows: repeat(2, minmax(0, 1fr)) auto;
+      gap: calc(var(--unit) * .1);
+      padding: calc(var(--unit) * .38) calc(var(--unit) * .55);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--unit) * .55);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+      transition: background .2s ease, transform .2s ease, border-color .2s ease;
+    }
+
+    .game-tile::before {
+      position: absolute;
+      top: 0;
+      right: calc(var(--unit) * .5);
+      left: calc(var(--unit) * .5);
+      height: 2px;
+      border-radius: 0 0 4px 4px;
+      background: var(--tile-accent);
+      content: "";
+    }
+
+    .game-tile:hover { background: var(--surface-raised); }
+
+    .game-tile[aria-pressed="true"] {
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--tile-accent) 70%, white 10%);
+      background: #1a2431;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tile-accent) 38%, transparent);
+    }
+
+    .tile-team {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: calc(var(--unit) * .35);
+    }
+
+    .tile-logo {
+      width: calc(var(--unit) * 1.35);
+      height: calc(var(--unit) * 1.35);
+      flex: 0 0 auto;
+      object-fit: contain;
+    }
+
+    .tile-abbr {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: calc(var(--unit) * .72);
+      font-weight: 850;
+      letter-spacing: .06em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tile-score {
+      margin-left: auto;
+      font-size: calc(var(--unit) * 1.15);
+      font-weight: 950;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tile-status {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: calc(var(--unit) * .62);
+      font-weight: 850;
+      letter-spacing: .06em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tile-status.live { color: var(--live); }
+    .tile-status.final { color: var(--dim); }
+
+    .scoreboard {
+      min-height: calc(var(--unit) * 6.2);
+      justify-content: center;
+      gap: clamp(1.2rem, 4vw, 5rem);
+      padding: calc(var(--unit) * .55) 1rem;
+      border: 1px solid var(--border);
+      border-radius: calc(var(--unit) * .85);
+      background: linear-gradient(110deg, rgba(20, 28, 39, .96), rgba(11, 16, 24, .96));
+    }
+
+    .score-team {
+      flex: 1;
+      min-width: 0;
+      gap: calc(var(--unit) * .7);
+    }
+
+    .score-team.away { justify-content: flex-end; }
+    .score-team.home { justify-content: flex-start; }
+
+    .score-logo {
+      width: calc(var(--unit) * 3.8);
+      height: calc(var(--unit) * 3.8);
+      object-fit: contain;
+      flex: 0 0 auto;
+    }
+
+    .score-abbr {
+      color: var(--muted);
+      font-size: calc(var(--unit) * 1.05);
+      font-weight: 900;
+      letter-spacing: .1em;
+    }
+
+    .score-value {
+      font-size: calc(var(--unit) * 3.35);
+      font-weight: 900;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-center {
+      min-width: calc(var(--unit) * 9);
+      display: grid;
+      justify-items: center;
+      gap: calc(var(--unit) * .25);
+      text-align: center;
+    }
+
+    .game-state {
+      color: var(--live);
+      font-size: calc(var(--unit) * .85);
+      font-weight: 900;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .game-clock {
+      color: var(--text);
+      font-size: calc(var(--unit) * 1.2);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .board {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(var(--unit) * .9);
+    }
+
+    .team-panel {
+      --team-accent: #38506b;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: calc(var(--unit) * .7);
+      padding: calc(var(--unit) * .85);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-top: calc(var(--unit) * .22) solid var(--team-accent);
+      border-radius: calc(var(--unit) * .9);
+      background:
+        linear-gradient(145deg, color-mix(in srgb, var(--team-accent) 15%, transparent), transparent 48%),
+        var(--surface);
+    }
+
+    .team-heading {
+      min-width: 0;
+      gap: calc(var(--unit) * .7);
+      padding: 0 calc(var(--unit) * .25);
+    }
+
+    .team-logo-wrap {
+      width: calc(var(--unit) * 3.1);
+      height: calc(var(--unit) * 3.1);
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+    }
+
+    .team-logo {
+      grid-area: 1 / 1;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .team-monogram {
+      display: none;
+      grid-area: 1 / 1;
+      color: var(--team-accent);
+      font-size: calc(var(--unit) * 1.05);
+      font-weight: 900;
+    }
+
+    .team-logo-wrap.failed .team-monogram { display: block; }
+
+    .team-name {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text);
+      font-size: calc(var(--unit) * 1.45);
+      font-weight: 900;
+      letter-spacing: .035em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .team-side {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: calc(var(--unit) * .72);
+      font-weight: 800;
+      letter-spacing: .16em;
+    }
+
+    .player-grid {
+      --card-gap: calc(var(--unit) * .65);
+      min-height: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: stretch;
+      justify-content: center;
+      gap: var(--card-gap);
+    }
+
+    .player-card {
+      --team-accent: #38506b;
+      min-width: 0;
+      min-height: 0;
+      flex: 0 0 calc((100% - var(--card-gap) - var(--card-gap)) / 3);
+      height: calc((100% - var(--card-gap)) / 2);
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto auto;
+      gap: calc(var(--unit) * .42);
+      padding: calc(var(--unit) * .5);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, .075);
+      border-radius: calc(var(--unit) * .72);
+      background: linear-gradient(155deg, rgba(255, 255, 255, .045), transparent 55%), var(--surface-raised);
+      transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+
+    .photo-frame {
+      position: relative;
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border-radius: calc(var(--unit) * .48);
+      background:
+        radial-gradient(ellipse at 50% 80%, color-mix(in srgb, var(--team-accent) 30%, transparent), transparent 68%),
+        #0b1017;
+    }
+
+    .headshot {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center bottom;
+    }
+
+    .photo-fallback {
+      display: none;
+      color: var(--team-accent);
+      font-size: calc(var(--unit) * 4.2);
+      font-weight: 900;
+    }
+
+    .photo-frame.failed .photo-fallback { display: block; }
+
+    .position-badge {
+      position: absolute;
+      top: calc(var(--unit) * .4);
+      left: calc(var(--unit) * .4);
+      padding: calc(var(--unit) * .18) calc(var(--unit) * .38);
+      border: 1px solid color-mix(in srgb, var(--team-accent) 48%, transparent);
+      border-radius: calc(var(--unit) * .25);
+      background: rgba(5, 9, 15, .84);
+      color: var(--team-accent);
+      font-size: calc(var(--unit) * .62);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: .1em;
+      pointer-events: none;
+    }
+
+    .player-heading {
+      min-width: 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: calc(var(--unit) * .35);
+    }
+
+    .player-identity {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .player-name {
+      min-width: 0;
+      overflow: hidden;
+      font-size: calc(var(--unit) * 1.02);
+      font-weight: 850;
+      letter-spacing: .015em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .player-number {
+      flex: 0 0 auto;
+      color: var(--team-accent);
+      font-size: calc(var(--unit) * .9);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .player-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: calc(var(--unit) * .22);
+    }
+
+    .stat-cell {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(var(--unit) * .25);
+      padding: calc(var(--unit) * .2) calc(var(--unit) * .35);
+      border: 1px solid rgba(255, 255, 255, .055);
+      border-radius: calc(var(--unit) * .28);
+      background: rgba(3, 6, 10, .3);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: calc(var(--unit) * .62);
+      font-weight: 900;
+      letter-spacing: .13em;
+    }
+
+    .stat-value {
+      color: var(--text);
+      font-size: calc(var(--unit) * .82);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .notice {
+      min-height: calc(var(--unit) * .85);
+      color: var(--dim);
+      font-size: calc(var(--unit) * .7);
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-align: center;
+    }
+
+    .notice.error { color: #ff8d86; }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+      color: var(--muted);
+      font-size: clamp(1.1rem, 1.8vw, 2rem);
+      font-weight: 800;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      :root { --unit: min(1.15vw, 1.65vh); }
+      .screen { gap: 8px; padding: 12px; }
+      .board { gap: 8px; }
+      .team-panel { padding: 8px; gap: 8px; }
+      .player-grid { --card-gap: 6px; }
+      .player-card { padding: 5px; gap: 5px; }
+    }
+
+    @media (max-width: 650px) {
+      body { overflow: auto; }
+      .screen { height: auto; min-height: 100%; grid-template-rows: auto auto auto auto auto; }
+      .scoreboard { gap: 8px; padding: 8px; }
+      .game-tile { flex-basis: 155px; min-height: 70px; }
+      .score-logo { display: none; }
+      .score-center { min-width: 70px; }
+      .board { grid-template-columns: 1fr; }
+      .team-panel { min-height: 480px; }
+      .player-grid { --card-gap: 6px; }
+      .player-card { flex-basis: calc((100% - var(--card-gap)) / 2); height: calc((100% - var(--card-gap) - var(--card-gap)) / 3); }
+      .player-name { font-size: 13px; }
+      .stat-label { font-size: 8px; }
+      .stat-value { font-size: 12px; }
+      .connection { font-size: 8px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <header class="topbar">
+      <div class="brand">HOCKEY <strong>FOCUS</strong></div>
+      <div class="connection" id="connection">Connecting to live game data</div>
+    </header>
+
+    <nav class="game-picker" aria-label="Today's NHL games">
+      <div class="picker-heading">
+        <span>TODAY'S GAMES</span>
+        <span id="game-count"></span>
+      </div>
+      <div class="game-ribbon" id="game-ribbon"></div>
+    </nav>
+
+    <section class="scoreboard" aria-label="Game scoreboard">
+      <div class="score-team away" id="away-score"></div>
+      <div class="score-center">
+        <div class="game-state" id="game-state">LIVE</div>
+        <div class="game-clock" id="game-clock">--:--</div>
+      </div>
+      <div class="score-team home" id="home-score"></div>
+    </section>
+
+    <main class="board" id="board" aria-live="polite">
+      <div class="empty-state">Loading the live on-ice lineup…</div>
+    </main>
+    <footer class="notice" id="notice" role="status"></footer>
+  </div>
+  <footer class="version-footer" aria-label="Version information">
+    <span class="version-name">Game Focus</span>
+    <span class="version-detail">v1.0 • Built by Veronica</span>
+  </footer>
+
+  <script>
+    const SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard";
+    const SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/summary";
+    const SUMMARY_REFRESH_MS = 15000;
+    const SCOREBOARD_REFRESH_MS = 60000;
+    const requestedEventId = new URLSearchParams(location.search).get("event");
+    const SKATER_POSITIONS = new Set(["C", "LW", "RW", "D"]);
+
+    let todayGames = [];
+    let selectedGame = null;
+    let currentSummary = null;
+    let summaryLoadingEventId = null;
+
+    const $ = selector => document.querySelector(selector);
+    const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, character => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[character]);
+
+    function normalizeAbbreviation(value) {
+      return ({ TB: "TBL", NJ: "NJD", LA: "LAK" })[value] || value || "";
+    }
+
+    function teamColor(value, fallback = "#38506b") {
+      const color = String(value || "").replace(/^#/, "");
+      return /^[\da-f]{6}$/i.test(color) ? `#${color}` : fallback;
+    }
+
+    function colorLuminance(color) {
+      const hex = teamColor(color).slice(1);
+      const channels = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16) / 255);
+      const linear = channels.map(channel =>
+        channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      );
+      return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+    }
+
+    function colorContrast(color, background = "#151d28") {
+      const lighter = Math.max(colorLuminance(color), colorLuminance(background));
+      const darker = Math.min(colorLuminance(color), colorLuminance(background));
+      return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    function lightenColor(color, amount) {
+      const hex = teamColor(color).slice(1);
+      const channels = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
+      return `#${channels.map(channel =>
+        Math.round(channel + (255 - channel) * amount).toString(16).padStart(2, "0")
+      ).join("")}`;
+    }
+
+    function readableTeamAccent(primary, alternate) {
+      const primaryColor = teamColor(primary);
+      const alternateColor = teamColor(alternate, primaryColor);
+      if (colorContrast(primaryColor) >= 4.5) return primaryColor;
+      if (colorContrast(alternateColor) >= 4.5) return alternateColor;
+
+      const brighterColor = colorLuminance(alternateColor) > colorLuminance(primaryColor)
+        ? alternateColor
+        : primaryColor;
+      let low = 0;
+      let high = 1;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const middle = (low + high) / 2;
+        if (colorContrast(lightenColor(brighterColor, middle)) >= 4.5) high = middle;
+        else low = middle;
+      }
+      return lightenColor(brighterColor, high);
+    }
+
+    function teamFromCompetitor(competitor) {
+      const source = competitor.team || {};
+      return {
+        id: String(source.id || ""),
+        abbreviation: normalizeAbbreviation(source.abbreviation),
+        name: source.displayName || source.shortDisplayName || source.abbreviation || "Team",
+        logo: source.logo || "",
+        color: readableTeamAccent(source.color, source.alternateColor),
+        score: competitor.score ?? "—"
+      };
+    }
+
+    function mapEvent(event) {
+      const competition = event.competitions?.[0];
+      const competitors = competition?.competitors || [];
+      const awayCompetitor = competitors.find(team => team.homeAway === "away");
+      const homeCompetitor = competitors.find(team => team.homeAway === "home");
+      if (!awayCompetitor || !homeCompetitor) return null;
+
+      const status = competition.status || {};
+      const startDate = new Date(event.date);
+      return {
+        id: String(event.id),
+        state: status.type?.state || "",
+        statusText: status.type?.shortDetail || status.type?.detail || "",
+        period: Number(status.period) || 0,
+        clock: status.displayClock || "",
+        startTime: Number.isNaN(startDate.getTime())
+          ? ""
+          : startDate.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        away: teamFromCompetitor(awayCompetitor),
+        home: teamFromCompetitor(homeCompetitor)
+      };
+    }
+
+    function periodLabel(period) {
+      if (period === 1) return "1ST";
+      if (period === 2) return "2ND";
+      if (period === 3) return "3RD";
+      if (period > 3) return period === 4 ? "OT" : `${period - 3}OT`;
+      return "";
+    }
+
+    function dateParameter() {
+      const now = new Date();
+      return [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0")
+      ].join("");
+    }
+
+    async function fetchJSON(url) {
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) throw new Error(`Request failed with HTTP ${response.status}`);
+      return response.json();
+    }
+
+    function chooseGame(games) {
+      const existing = games.find(game => game.id === selectedGame?.id);
+      if (existing) return existing;
+      return games.find(game => game.id === requestedEventId) ||
+        games.find(game => game.state === "in") ||
+        games.find(game => game.state === "pre") ||
+        games[0] ||
+        null;
+    }
+
+    function gameStatusLabel(game) {
+      if (game.state === "in") {
+        return `LIVE · ${periodLabel(game.period)} · ${game.clock || "—"}`;
+      }
+      if (game.state === "post") return "FINAL";
+      return game.startTime || game.statusText || "SCHEDULED";
+    }
+
+    function renderGamePicker() {
+      const ribbon = $("#game-ribbon");
+      const scrollLeft = ribbon.scrollLeft;
+      $("#game-count").textContent = `${todayGames.length} GAMES`;
+
+      ribbon.innerHTML = todayGames.length
+        ? todayGames.map(game => {
+            const hasScore = game.state === "in" || game.state === "post";
+            const selected = game.id === selectedGame?.id;
+            const teamRow = (team, side) => `
+              <div class="tile-team" title="${side}: ${escapeHTML(team.name)}">
+                ${team.logo ? `<img class="tile-logo" src="${escapeHTML(team.logo)}" alt="">` : ""}
+                <span class="tile-abbr">${escapeHTML(team.abbreviation)}</span>
+                ${hasScore ? `<span class="tile-score">${escapeHTML(team.score)}</span>` : ""}
+              </div>
+            `;
+            return `
+              <button class="game-tile" type="button" data-event-id="${escapeHTML(game.id)}"
+                aria-pressed="${selected}" aria-label="${escapeHTML(`${game.away.name} at ${game.home.name}, ${gameStatusLabel(game)}`)}"
+                style="--tile-accent:${game.home.color}">
+                ${teamRow(game.away, "Away")}
+                ${teamRow(game.home, "Home")}
+                <span class="tile-status ${game.state === "in" ? "live" : game.state === "post" ? "final" : ""}">${escapeHTML(gameStatusLabel(game))}</span>
+              </button>
+            `;
+          }).join("")
+        : `<div class="empty-state">No NHL games scheduled today.</div>`;
+
+      ribbon.scrollLeft = scrollLeft;
+    }
+
+    function renderScoreTeam(team, side, showScore) {
+      const logo = team.logo
+        ? `<img class="score-logo" src="${escapeHTML(team.logo)}" alt="">`
+        : "";
+      return `
+        ${showScore && side === "home" ? `<strong class="score-value">${escapeHTML(team.score)}</strong>` : ""}
+        ${logo}
+        <span class="score-abbr">${escapeHTML(team.abbreviation)}</span>
+        ${showScore && side === "away" ? `<strong class="score-value">${escapeHTML(team.score)}</strong>` : ""}
+      `;
+    }
+
+    function numericStatistic(row, labels, label) {
+      const index = labels.findIndex(item => String(item).toUpperCase() === label);
+      if (index < 0) return null;
+      const rawValue = row.stats?.[index];
+      if (rawValue === null || rawValue === undefined || rawValue === "") return null;
+      const value = Number(rawValue);
+      return Number.isFinite(value) ? value : null;
+    }
+
+    function athleteMapForTeam(summary, team) {
+      const boxscoreTeam = (summary.boxscore?.players || []).find(item =>
+        String(item.team?.id || "") === team.id ||
+        normalizeAbbreviation(item.team?.abbreviation) === team.abbreviation
+      );
+      const players = new Map();
+
+      (boxscoreTeam?.statistics || []).forEach(group => {
+        const labels = group.labels || [];
+        const toiIndex = labels.findIndex(label => String(label).toUpperCase() === "TOI");
+        (group.athletes || []).forEach(row => {
+          const athlete = row.athlete || {};
+          if (!athlete.id) return;
+          const id = String(athlete.id);
+          const existing = players.get(id) || {
+            id,
+            name: athlete.displayName || athlete.fullName || "Player",
+            jersey: athlete.jersey || "",
+            position: athlete.position?.abbreviation || "",
+            headshot: athlete.headshot?.href || (typeof athlete.headshot === "string" ? athlete.headshot : ""),
+            toi: "",
+            goals: null,
+            assists: null
+          };
+          if (toiIndex >= 0) {
+            const value = row.stats?.[toiIndex];
+            if (/^\d+:[0-5]\d$/.test(String(value ?? ""))) existing.toi = String(value);
+          }
+          [["goals", "G"], ["assists", "A"]].forEach(([field, label]) => {
+            const value = numericStatistic(row, labels, label);
+            if (value !== null) existing[field] = value;
+          });
+          players.set(id, existing);
+        });
+      });
+
+      return players;
+    }
+
+    function currentPlayers(summary, team) {
+      const side = (summary.onIce || []).find(item => String(item.teamId) === team.id);
+      if (!side || !Array.isArray(side.entries)) return [];
+
+      const players = athleteMapForTeam(summary, team);
+      return side.entries
+        .map(entry => players.get(String(entry.athleteid || entry.athleteId || "")))
+        .filter(player => player && SKATER_POSITIONS.has(String(player.position).toUpperCase()));
+    }
+
+    function initials(name) {
+      return String(name)
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part[0] || "")
+        .join("")
+        .toUpperCase();
+    }
+
+    function renderPlayer(player, accent) {
+      const photo = player.headshot
+        ? `<img class="headshot" src="${escapeHTML(player.headshot)}" alt="${escapeHTML(player.name)}">`
+        : "";
+      const jersey = player.jersey ? `#${player.jersey}` : "—";
+      const statMarkup = [["G", player.goals], ["A", player.assists], ["TOI", player.toi]]
+        .filter(([, value]) => value !== null && value !== undefined && value !== "")
+        .map(([label, value]) => `
+          <div class="stat-cell" data-stat="${label}">
+            <span class="stat-label">${label}</span>
+            <span class="stat-value">${escapeHTML(value)}</span>
+          </div>
+        `)
+        .join("");
+
+      return `
+        <article class="player-card" style="--team-accent:${accent}">
+          <div class="photo-frame">
+            ${photo}
+            <span class="photo-fallback" aria-hidden="true">${escapeHTML(initials(player.name))}</span>
+            <span class="position-badge">${escapeHTML(player.position)}</span>
+          </div>
+          <div class="player-heading">
+            <div class="player-identity">
+              <span class="player-name" title="${escapeHTML(player.name)}">${escapeHTML(player.name)}</span>
+            </div>
+            <span class="player-number">${escapeHTML(jersey)}</span>
+          </div>
+          <div class="player-stats" aria-label="Player details">
+            ${statMarkup}
+          </div>
+        </article>
+      `;
+    }
+
+    function renderTeamPanel(team, side, summary, gameState) {
+      const accent = team.color;
+      const logo = team.logo
+        ? `<img class="team-logo" src="${escapeHTML(team.logo)}" alt="">`
+        : "";
+      const players = summary && gameState === "in" ? currentPlayers(summary, team) : [];
+      const onIceAvailable = summary && (summary.onIce || []).some(item => String(item.teamId) === team.id);
+      const contents = players.length
+        ? players.map(player => renderPlayer(player, accent)).join("")
+        : `<div class="empty-state">${gameState === "pre" ? "On-ice players appear at puck drop" : gameState === "post" ? "Live on-ice tracking ended with the game" : summary && onIceAvailable ? "Player details unavailable" : "Waiting for live on-ice data"}</div>`;
+
+      return `
+        <section class="team-panel" style="--team-accent:${accent}" aria-label="${escapeHTML(team.name)} players on ice">
+          <header class="team-heading">
+            <div class="team-logo-wrap">
+              ${logo}
+              <span class="team-monogram" aria-hidden="true">${escapeHTML(team.abbreviation)}</span>
+            </div>
+            <h1 class="team-name">${escapeHTML(team.name)}</h1>
+            <span class="team-side">${side === "away" ? "AWAY" : "HOME"}</span>
+          </header>
+          <div class="player-grid">${contents}</div>
+        </section>
+      `;
+    }
+
+    function bindImageFallbacks() {
+      document.querySelectorAll(".photo-frame img").forEach(image => {
+        image.addEventListener("error", () => image.parentElement.classList.add("failed"), { once: true });
+      });
+      document.querySelectorAll(".team-logo-wrap img").forEach(image => {
+        image.addEventListener("error", () => image.parentElement.classList.add("failed"), { once: true });
+      });
+    }
+
+    function render() {
+      renderGamePicker();
+      if (!selectedGame) {
+        $("#away-score").innerHTML = "";
+        $("#home-score").innerHTML = "";
+        $("#game-state").textContent = "NO GAME";
+        $("#game-clock").textContent = "—";
+        $("#board").innerHTML = `<div class="empty-state">Select a game to open the player board.</div>`;
+        return;
+      }
+
+      const showScore = selectedGame.state === "in" || selectedGame.state === "post";
+      $("#away-score").innerHTML = renderScoreTeam(selectedGame.away, "away", showScore);
+      $("#home-score").innerHTML = renderScoreTeam(selectedGame.home, "home", showScore);
+      $("#game-state").textContent = selectedGame.state === "in"
+        ? `LIVE · ${periodLabel(selectedGame.period) || selectedGame.statusText}`
+        : selectedGame.state === "post"
+          ? "FINAL"
+          : "UPCOMING";
+      $("#game-clock").textContent = selectedGame.state === "in"
+        ? selectedGame.clock || selectedGame.statusText || "—"
+        : selectedGame.state === "pre"
+          ? selectedGame.startTime || "—"
+          : selectedGame.statusText || "FINAL";
+      $("#board").innerHTML = [
+        renderTeamPanel(selectedGame.away, "away", currentSummary, selectedGame.state),
+        renderTeamPanel(selectedGame.home, "home", currentSummary, selectedGame.state)
+      ].join("");
+      bindImageFallbacks();
+    }
+
+    async function refreshSummary() {
+      if (!selectedGame || summaryLoadingEventId === selectedGame.id) return;
+      const eventId = selectedGame.id;
+      summaryLoadingEventId = eventId;
+      try {
+        const summary = await fetchJSON(`${SUMMARY_URL}?event=${encodeURIComponent(eventId)}`);
+        if (selectedGame?.id !== eventId) return;
+        currentSummary = summary;
+        const headerCompetition = summary.header?.competitions?.[0];
+        const status = headerCompetition?.status;
+        if (status) {
+          selectedGame.state = status.type?.state || selectedGame.state;
+          selectedGame.statusText = status.type?.shortDetail || status.type?.detail || selectedGame.statusText;
+          selectedGame.period = Number(status.period) || selectedGame.period;
+          selectedGame.clock = status.displayClock || selectedGame.clock;
+        }
+        (headerCompetition?.competitors || []).forEach(competitor => {
+          const team = competitor.homeAway === "away" ? selectedGame.away : selectedGame.home;
+          if (competitor.score !== undefined) team.score = competitor.score;
+        });
+        $("#connection").textContent = `ESPN DATA · UPDATED ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}`;
+        $("#notice").textContent = "";
+        $("#notice").classList.remove("error");
+        render();
+      } catch (error) {
+        if (selectedGame?.id !== eventId) return;
+        currentSummary = null;
+        $("#connection").textContent = "LIVE DATA UNAVAILABLE";
+        $("#notice").textContent = `Unable to load ESPN game summary: ${error.message}`;
+        $("#notice").classList.add("error");
+        console.error("Unable to load ESPN game summary:", error);
+        render();
+      } finally {
+        if (summaryLoadingEventId === eventId) summaryLoadingEventId = null;
+      }
+    }
+
+    async function refreshScoreboard() {
+      try {
+        const data = await fetchJSON(`${SCOREBOARD_URL}?dates=${dateParameter()}`);
+        if (!Array.isArray(data.events)) throw new Error("ESPN scoreboard response did not contain an events array.");
+        todayGames = data.events.map(mapEvent).filter(Boolean);
+        const nextGame = chooseGame(todayGames);
+        if (nextGame?.id !== selectedGame?.id) currentSummary = null;
+        selectedGame = nextGame;
+        render();
+
+        if (selectedGame) {
+          await refreshSummary();
+        } else {
+          $("#connection").textContent = "WAITING FOR LIVE NHL GAME";
+        }
+      } catch (error) {
+        $("#connection").textContent = "SCOREBOARD DATA UNAVAILABLE";
+        $("#notice").textContent = `Unable to load ESPN scoreboard: ${error.message}`;
+        $("#notice").classList.add("error");
+        console.error("Unable to load ESPN scoreboard:", error);
+        render();
+      }
+    }
+
+    $("#game-ribbon").addEventListener("click", event => {
+      const tile = event.target.closest("[data-event-id]");
+      if (!tile) return;
+      const game = todayGames.find(item => item.id === tile.dataset.eventId);
+      if (!game) return;
+
+      if (game.id !== selectedGame?.id) currentSummary = null;
+      selectedGame = game;
+      $("#notice").textContent = "";
+      $("#notice").classList.remove("error");
+      $("#connection").textContent = "LOADING ESPN GAME DATA";
+      render();
+      refreshSummary();
+    });
+
+    refreshScoreboard();
+    window.setInterval(refreshScoreboard, SCOREBOARD_REFRESH_MS);
+    window.setInterval(() => {
+      if (selectedGame?.state === "in") refreshSummary();
+    }, SUMMARY_REFRESH_MS);
+  </script>
+</body>
+</html>
